@@ -1,0 +1,11 @@
+@Renewgrid.Api_HostAddress = http://localhost:5245
+
+GET {{Renewgrid.Api_HostAddress}}/openapi/v1.json
+Accept: application/json
+
+###
+
+GET {{Renewgrid.Api_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###

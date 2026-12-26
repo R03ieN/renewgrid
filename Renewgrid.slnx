@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="Renewgrid.Api/Renewgrid.Api.csproj" />
+  <Project Path="Renewgrid.Tests/Renewgrid.Tests.csproj" />
+</Solution>
