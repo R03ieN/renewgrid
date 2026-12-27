@@ -1,11 +1,65 @@
-@Renewgrid.Api_HostAddress = http://localhost:5245
+@baseUrl = http://localhost:5245
 
-GET {{Renewgrid.Api_HostAddress}}/openapi/v1.json
+### 1. OpenAPI 3.2 spec
+GET {{baseUrl}}/openapi/v1.json
 Accept: application/json
 
-###
+### 2. Validation check (expect 400 ProblemDetails)
+POST {{baseUrl}}/api/v1/subscriptions
+Content-Type: application/json
 
-GET {{Renewgrid.Api_HostAddress}}/weatherforecast/
+{
+  "name": "",
+  "category": "Streaming",
+  "amount": -5.00,
+  "billingCycle": "Monthly",
+  "nextRenewalDate": "2026-12-30"
+}
+
+### 3. Create subscription (expect 201 Created + Location header)
+POST {{baseUrl}}/api/v1/subscriptions
+Content-Type: application/json
+
+{
+  "name": "Netflix",
+  "category": "Streaming",
+  "amount": 15.99,
+  "billingCycle": "Monthly",
+  "nextRenewalDate": "2026-12-30"
+}
+
+### 4. List with keyset pagination + category filter
+GET {{baseUrl}}/api/v1/subscriptions?pageSize=2&category=streaming
 Accept: application/json
 
-###
+### 5. Get single subscription by ID
+GET {{baseUrl}}/api/v1/subscriptions/1
+Accept: application/json
+
+### 6. Update subscription amount (triggers automatic PriceChange log)
+PUT {{baseUrl}}/api/v1/subscriptions/1
+Content-Type: application/json
+
+{
+  "name": "Netflix",
+  "category": "Streaming",
+  "amount": 17.99,
+  "billingCycle": "Monthly",
+  "nextRenewalDate": "2026-12-30",
+  "isActive": true
+}
+
+### 7. Price-change history for subscription 1
+GET {{baseUrl}}/api/v1/subscriptions/1/price-history
+Accept: application/json
+
+### 8. Upcoming renewals in next 7 days
+GET {{baseUrl}}/api/v1/subscriptions/upcoming?days=7
+Accept: application/json
+
+### 9. Normalized monthly/yearly burn summary
+GET {{baseUrl}}/api/v1/reports/summary
+Accept: application/json
+
+### 10. Delete subscription (expect 204 No Content)
+DELETE {{baseUrl}}/api/v1/subscriptions/1
