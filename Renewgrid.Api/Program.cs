@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Renewgrid.Api.Data;
 using Renewgrid.Api.Endpoints;
 using Renewgrid.Api.Infrastructure;
+using Renewgrid.Api.Services;
 using Scalar.AspNetCore;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -20,6 +21,9 @@ builder.Services.AddDbContextFactory<AppDbContext>(options => options.UseSqlite(
 
 // Generate OpenAPI spec for Scalar UI in development.
 builder.Services.AddOpenApi();
+
+builder.Services.AddScoped<SubscriptionService>();
+builder.Services.AddHostedService<RenewalReminderWorker>();
 
 var app = builder.Build();
 
@@ -46,6 +50,7 @@ if (app.Environment.IsDevelopment())
 
 // Register API route groups.
 app.MapSubscriptionEndpoints();
+app.MapReportEndpoints();
 
 app.Run();
 
