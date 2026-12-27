@@ -1,19 +1,29 @@
+using System.Text.Json.Serialization;
 using Microsoft.EntityFrameworkCore;
 using Renewgrid.Api.Data;
+using Renewgrid.Api.Endpoints;
+using Renewgrid.Api.Infrastructure;
 using Scalar.AspNetCore;
 
 var builder = WebApplication.CreateBuilder(args);
+
+// Built-in Minimal API validation, RFC 9457 ProblemDetails, and string-based enum JSON.
+builder.Services.AddValidation();
+builder.Services.AddProblemDetails();
+builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
+builder.Services.ConfigureHttpJsonOptions(options => options.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
+
+// Fail fast if the SQLite connection string is missing; use DbContextFactory for safe background worker access later.
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
     ?? throw new InvalidOperationException("Connection string 'DefaultConnection' not found.");
-
 builder.Services.AddDbContextFactory<AppDbContext>(options => options.UseSqlite(connectionString));
 
-// Add services to the container.
-// Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
+// Generate OpenAPI spec for Scalar UI in development.
 builder.Services.AddOpenApi();
 
 var app = builder.Build();
 
+// Apply pending EF Core migrations on startup and enable WAL mode for concurrent reads/writes.
 using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
@@ -21,16 +31,21 @@ using (var scope = app.Services.CreateScope())
     db.Database.ExecuteSqlRaw("PRAGMA journal_mode=WAL;");
 }
 
-// Configure the HTTP request pipeline.
+// Middleware runs before endpoints so unhandled errors and bare status codes return ProblemDetails JSON.
+app.UseExceptionHandler();
+app.UseStatusCodePages();
+
+app.UseHttpsRedirection();
+
+// Expose OpenAPI JSON and interactive Scalar docs only in development.
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
     app.MapScalarApiReference();
 }
 
-app.UseHttpsRedirection();
-
-app.MapGet("/", () => "Hello world");
+// Register API route groups.
+app.MapSubscriptionEndpoints();
 
 app.Run();
 
