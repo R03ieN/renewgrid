@@ -20,23 +20,51 @@ public static class SubscriptionEndpoints
         group.MapPut("/{id:int}", Update);
         group.MapDelete("/{id:int}", Delete);
         group.MapGet("/{id:int}/price-history", GetPriceHistory);
+        group.MapGet("/upcoming", GetUpcoming);
 
         return app;
     }
 
-    // Lists all subscriptions using a read-only projection (AsNoTracking skips change-tracker overhead).
-    private static async Task<Ok<List<SubscriptionResponse>>> GetAll(
+    // Lists subscriptions using keyset pagination (Id > afterId) and optional case-insensitive category filtering.
+    private static async Task<Ok<PagedResponse<SubscriptionResponse>>> GetAll(
         AppDbContext db,
-        CancellationToken ct)
+        CancellationToken ct,
+        int? afterId = null,
+        int? pageSize = null,
+        string? category = null)
     {
-        var items = await db.Subscriptions
-            .AsNoTracking()
+        var size = Math.Clamp(pageSize ?? 20, 1, 100);
+
+        var query = db.Subscriptions.AsNoTracking();
+
+        if (afterId is not null)
+        {
+            query = query.Where(s => s.Id > afterId.Value);
+        }
+
+        if (!string.IsNullOrWhiteSpace(category))
+        {
+            var normalized = category.Trim().ToLowerInvariant();
+            query = query.Where(s => s.Category.ToLower() == normalized);
+        }
+
+        // Fetch one extra row to detect whether another page exists without a separate COUNT(*) query.
+        var rows = await query
             .OrderBy(s => s.Id)
+            .Take(size + 1)
             .Select(s => new SubscriptionResponse(
                 s.Id, s.Name, s.Category, s.Amount, s.BillingCycle, s.NextRenewalDate, s.IsActive))
             .ToListAsync(ct);
 
-        return TypedResults.Ok(items);
+        var hasMore = rows.Count > size;
+        if (hasMore)
+        {
+            rows.RemoveAt(rows.Count - 1);
+        }
+
+        var nextAfterId = hasMore ? rows[^1].Id : (int?)null;
+
+        return TypedResults.Ok(new PagedResponse<SubscriptionResponse>(rows, nextAfterId, hasMore));
     }
 
     // Fetches a single subscription by ID, returning 404 if it does not exist.
@@ -169,5 +197,27 @@ public static class SubscriptionEndpoints
             .ToListAsync(ct);
 
         return TypedResults.Ok(history);
+    }
+
+    // Returns active subscriptions renewing within the next N days (uses the (IsActive, NextRenewalDate) index).
+    private static async Task<Ok<List<SubscriptionResponse>>> GetUpcoming(
+        AppDbContext db,
+        CancellationToken ct,
+        int? days = null)
+    {
+        var windowDays = Math.Clamp(days ?? 7, 1, 365);
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var cutoff = today.AddDays(windowDays);
+
+        var upcoming = await db.Subscriptions
+            .AsNoTracking()
+            .Where(s => s.IsActive && s.NextRenewalDate >= today && s.NextRenewalDate <= cutoff)
+            .OrderBy(s => s.NextRenewalDate)
+            .ThenBy(s => s.Id)
+            .Select(s => new SubscriptionResponse(
+                s.Id, s.Name, s.Category, s.Amount, s.BillingCycle, s.NextRenewalDate, s.IsActive))
+            .ToListAsync(ct);
+
+        return TypedResults.Ok(upcoming);
     }
 }

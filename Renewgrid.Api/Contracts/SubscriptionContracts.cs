@@ -49,3 +49,9 @@ public sealed record PriceChangeResponse(
     decimal OldAmount,
     decimal NewAmount,
     DateOnly EffectiveDate);
+
+// Generic cursor-paginated envelope returned by keyset-paginated list endpoints.
+public sealed record PagedResponse<T>(
+    IReadOnlyList<T> Items,
+    int? NextAfterId,
+    bool HasMore);
