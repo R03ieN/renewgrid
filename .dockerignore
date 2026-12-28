@@ -1,0 +1,8 @@
+**/.git
+**/bin
+**/obj
+**/*.db
+**/*.db-wal
+**/*.db-shm
+data/
+reference.md

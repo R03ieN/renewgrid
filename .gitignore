@@ -490,6 +490,7 @@ $RECYCLE.BIN/
 *.db
 *.db-wal
 *.db-shm
+data/
 
 reference.md
 Library*
